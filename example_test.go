@@ -1,0 +1,59 @@
+package bitvector_test
+
+import (
+	"fmt"
+
+	"github.com/mikkharin/bitvector"
+)
+
+func Example() {
+	b := bitvector.NewBuilder(10)
+	for _, i := range []uint64{0, 2, 3, 6, 9} {
+		b.Set(i)
+	}
+	v := b.BuildRankSelect() // bits: 1011001001
+
+	fmt.Println(v.Len())
+	fmt.Println(v.Access(3), v.Access(4))
+	fmt.Println(v.Rank1(4)) // ones in [0, 4)
+
+	pos, ok := v.Select1(3) // the fourth one
+	fmt.Println(pos, ok)
+	_, ok = v.Select1(5)
+	fmt.Println(ok)
+	// Output:
+	// 10
+	// true false
+	// 3
+	// 6 true
+	// false
+}
+
+func ExampleNewRankSelectBitVector() {
+	// Bit i is bit i%64 of words[i/64].
+	words := []uint64{0b1011, 1 << 5} // ones at 0, 1, 3 and 64+5
+	v := bitvector.NewRankSelectBitVector(words, 100)
+
+	fmt.Println(v.Rank1(v.Len()))
+	fmt.Println(v.Select1(3))
+	// Output:
+	// 4
+	// 69 true
+}
+
+// All implementations satisfy BitVector.
+func ExampleBitVector() {
+	words := []uint64{0xF0F0}
+	for _, v := range []bitvector.BitVector{
+		bitvector.NewPlainBitVector(append([]uint64(nil), words...), 16),
+		bitvector.NewRankBitVector(append([]uint64(nil), words...), 16),
+		bitvector.NewRankSelectBitVector(append([]uint64(nil), words...), 16),
+	} {
+		pos, _ := v.Select1(5)
+		fmt.Println(v.Rank1(12), pos)
+	}
+	// Output:
+	// 4 13
+	// 4 13
+	// 4 13
+}
