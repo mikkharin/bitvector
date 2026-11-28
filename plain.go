@@ -15,7 +15,8 @@ var _ BitVector = (*PlainBitVector)(nil)
 
 // NewPlainBitVector creates a vector of n bits; bit i is bit i%64 of words[i/64].
 // It takes ownership of words and panics if len(words) is not the exact count
-// needed for n bits. Padding bits in the last word are cleared.
+// needed for n bits. Padding bits in the last word are cleared. The caller must
+// not modify words, or any slice sharing its memory, afterward.
 func NewPlainBitVector(words []uint64, n uint64) *PlainBitVector {
 	return &PlainBitVector{words: adopt(words, n), n: n}
 }

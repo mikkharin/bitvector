@@ -41,6 +41,9 @@ Already have the words? Bit `i` is bit `i%64` of `words[i/64]`:
 v := bitvector.NewRankSelectBitVector(words, nbits) // takes ownership of words
 ```
 
+Do not modify `words`, or any slice sharing its memory, after the call: the
+vector would no longer be immutable and its indexes would go stale.
+
 ## Implementations
 
 All implement `BitVector`, are immutable, and are safe for concurrent use.
