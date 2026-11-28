@@ -60,9 +60,25 @@ func TestWordsFor(t *testing.T) {
 
 // wordsFor must not overflow near MaxUint64.
 func TestWordsForNoOverflow(t *testing.T) {
-	if got := uint64(wordsFor(math.MaxUint64)); got != 1<<58 && bits.UintSize == 64 {
+	if bits.UintSize != 64 {
+		t.Skip("see TestWordsForTooLargePanics for 32-bit platforms")
+	}
+	if got := uint64(wordsFor(math.MaxUint64)); got != 1<<58 {
 		t.Errorf("wordsFor(MaxUint64) = %d, want %d", got, uint64(1)<<58)
 	}
+}
+
+// On 32-bit platforms the word count of a huge vector does not fit in an int.
+func TestWordsForTooLargePanics(t *testing.T) {
+	if bits.UintSize != 32 {
+		t.Skip("word counts always fit in int on 64-bit platforms")
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("wordsFor(1<<38) did not panic")
+		}
+	}()
+	wordsFor(1 << 38)
 }
 
 // The sentinel entries that make Rank1(Len()) branch-free.

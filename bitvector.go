@@ -2,6 +2,7 @@ package bitvector
 
 import (
 	"fmt"
+	"math"
 	"math/bits"
 )
 
@@ -26,6 +27,9 @@ func wordsFor(nbits uint64) int {
 	n := nbits / wordBits
 	if nbits%wordBits != 0 {
 		n++
+	}
+	if n > math.MaxInt {
+		panic(fmt.Sprintf("bitvector: %d bits is too large for this platform", nbits))
 	}
 	return int(n)
 }
