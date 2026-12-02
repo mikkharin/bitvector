@@ -12,8 +12,13 @@ follows [Semantic Versioning](https://semver.org/).
 - `PlainBitVector`: raw 64-bit words, no index.
 - `RankBitVector`: per-word prefix counts for O(1) rank.
 - `RankSelectBitVector`: two-level rank index plus select samples.
+- `Builder` and `New*BitVector(words, n)` constructors.
+- `Ones` and `SizeInBytes` on all implementations.
+
+## [0.2.0]
+
+### Added
+
 - `SparseBitVector`: Elias–Fano compressed vector for few ones.
 - `RRRBitVector`: entropy-compressed vector (Raman, Raman, Rao).
 - `Builder.BuildSparse` and `Builder.BuildRRR`.
-- `Builder` and `New*BitVector(words, n)` constructors.
-- `Ones` and `SizeInBytes` on all implementations.
