@@ -10,7 +10,8 @@ import (
 
 const benchBits = 1 << 24
 
-// benchWords returns random words: "dense" has ~1/2 ones, "sparse" ~1/16.
+// benchWords returns random words: "dense" has ~1/2 ones, "sparse" ~1/16 and
+// "rare" ~1/1024.
 func benchWords(r *rand.Rand, density string) []uint64 {
 	w := make([]uint64, benchBits/64)
 	for i := range w {
@@ -19,13 +20,20 @@ func benchWords(r *rand.Rand, density string) []uint64 {
 			w[i] = r.Uint64()
 		case "sparse":
 			w[i] = r.Uint64() & r.Uint64() & r.Uint64() & r.Uint64()
+		case "rare":
+			// Each of the 64 bits survives ten halvings with probability 1/1024.
+			x := r.Uint64()
+			for range 9 {
+				x &= r.Uint64()
+			}
+			w[i] = x
 		}
 	}
 	return w
 }
 
 func BenchmarkRank1(b *testing.B) {
-	for _, density := range []string{"dense", "sparse"} {
+	for _, density := range []string{"dense", "sparse", "rare"} {
 		words := benchWords(rand.New(rand.NewPCG(1, 2)), density)
 		for _, i := range impls {
 			if i.name == "Plain" {
@@ -45,7 +53,7 @@ func BenchmarkRank1(b *testing.B) {
 }
 
 func BenchmarkSelect1(b *testing.B) {
-	for _, density := range []string{"dense", "sparse"} {
+	for _, density := range []string{"dense", "sparse", "rare"} {
 		words := benchWords(rand.New(rand.NewPCG(1, 2)), density)
 		for _, i := range impls {
 			if i.name == "Plain" {

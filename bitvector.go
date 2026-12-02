@@ -34,11 +34,15 @@ func wordsFor(nbits uint64) int {
 	return int(n)
 }
 
-// adopt checks the word count and clears padding bits in the last word.
-func adopt(words []uint64, n uint64) []uint64 {
+func checkWordCount(words []uint64, n uint64) {
 	if want := wordsFor(n); len(words) != want {
 		panic(fmt.Sprintf("bitvector: %d bits need %d words, got %d", n, want, len(words)))
 	}
+}
+
+// adopt checks the word count and clears padding bits in the last word.
+func adopt(words []uint64, n uint64) []uint64 {
+	checkWordCount(words, n)
 	if off := n % wordBits; off != 0 {
 		words[len(words)-1] &= lowMask(off)
 	}

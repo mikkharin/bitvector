@@ -16,6 +16,8 @@ var impls = []impl{
 	{"Plain", func(w []uint64, n uint64) bitvector.BitVector { return bitvector.NewPlainBitVector(w, n) }},
 	{"Rank", func(w []uint64, n uint64) bitvector.BitVector { return bitvector.NewRankBitVector(w, n) }},
 	{"RankSelect", func(w []uint64, n uint64) bitvector.BitVector { return bitvector.NewRankSelectBitVector(w, n) }},
+	{"Sparse", func(w []uint64, n uint64) bitvector.BitVector { return bitvector.NewSparseBitVector(w, n) }},
+	{"RRR", func(w []uint64, n uint64) bitvector.BitVector { return bitvector.NewRRRBitVector(w, n) }},
 }
 
 func forEachImpl(t *testing.T, fn func(t *testing.T, i impl)) {
@@ -99,8 +101,12 @@ func check(t *testing.T, v bitvector.BitVector, m model) {
 	}
 }
 
-// sizes straddle word, superblock and select-sample boundaries.
-var sizes = []int{0, 1, 2, 63, 64, 65, 127, 128, 129, 511, 512, 513, 1023, 1024, 1025, 4095, 4096, 4097}
+// sizes straddle word, superblock and select-sample boundaries, and the
+// 63-bit blocks and 32-block samples of RRRBitVector.
+var sizes = []int{
+	0, 1, 2, 62, 63, 64, 65, 125, 126, 127, 128, 129, 511, 512, 513, 1023, 1024, 1025,
+	2015, 2016, 2017, 4031, 4032, 4033, 4095, 4096, 4097,
+}
 
 func randomModel(r *rand.Rand, n int, density float64) model {
 	m := make(model, n)

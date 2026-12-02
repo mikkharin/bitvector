@@ -26,6 +26,8 @@ func TestZeroValues(t *testing.T) {
 		"Plain":      &bitvector.PlainBitVector{},
 		"Rank":       &bitvector.RankBitVector{},
 		"RankSelect": &bitvector.RankSelectBitVector{},
+		"Sparse":     &bitvector.SparseBitVector{},
+		"RRR":        &bitvector.RRRBitVector{},
 	}
 	for name, v := range vs {
 		t.Run(name, func(t *testing.T) { check(t, v, nil) })
@@ -103,6 +105,31 @@ func TestLargeRandom(t *testing.T) {
 	for _, density := range []float64{0.02, 0.5, 0.98} {
 		m := randomModel(r, 40_000, density)
 		forEachImpl(t, func(t *testing.T, i impl) { check(t, m.build(i), m) })
+	}
+}
+
+// Many select samples for ones and, in SparseBitVector, for the zeros of its
+// high bits; the linear-time PlainBitVector is left out.
+func TestLargeCompressed(t *testing.T) {
+	if testing.Short() {
+		t.Skip("large vectors skipped in short mode")
+	}
+	r := rand.New(rand.NewPCG(13, 14))
+	const n = 300_000
+	models := map[string]model{
+		"1%":   randomModel(r, n, 0.01),
+		"0.1%": randomModel(r, n, 0.001),
+		"99%":  randomModel(r, n, 0.99),
+		// Runs make large Elias–Fano buckets and all-one and all-zero RRR blocks.
+		"runs": patternModel(n, func(i int) bool { return i%20_000 < 700 || i/1000%7 == 3 }),
+	}
+	for name, m := range models {
+		for _, i := range impls {
+			if i.name == "Plain" {
+				continue
+			}
+			t.Run(name+"/"+i.name, func(t *testing.T) { check(t, m.build(i), m) })
+		}
 	}
 }
 
@@ -202,16 +229,21 @@ func TestBuilder(t *testing.T) {
 	mustPanic(t, "Set(Len())", func() { b.Set(200) })
 
 	plain, rank, rs := b.BuildPlain(), b.BuildRank(), b.BuildRankSelect()
+	sparse, rrr := b.BuildSparse(), b.BuildRRR()
 	check(t, plain, m)
 	check(t, rank, m)
 	check(t, rs, m)
+	check(t, sparse, m)
+	check(t, rrr, m)
 
 	// Built vectors are snapshots.
 	b.Set(1)
 	check(t, plain, m)
 	check(t, rank, m)
 	check(t, rs, m)
-	if !b.BuildPlain().Access(1) {
+	check(t, sparse, m)
+	check(t, rrr, m)
+	if !b.BuildPlain().Access(1) || !b.BuildSparse().Access(1) || !b.BuildRRR().Access(1) {
 		t.Error("new vector does not see bit set after earlier Build")
 	}
 }
@@ -225,6 +257,8 @@ func TestBuilderEmptyAndZeroValue(t *testing.T) {
 			check(t, b.BuildPlain(), nil)
 			check(t, b.BuildRank(), nil)
 			check(t, b.BuildRankSelect(), nil)
+			check(t, b.BuildSparse(), nil)
+			check(t, b.BuildRRR(), nil)
 			mustPanic(t, "Set(0)", func() { b.Set(0) })
 		})
 	}
@@ -239,10 +273,60 @@ func TestOnes(t *testing.T) {
 			"Plain":      bitvector.NewPlainBitVector(m.words(), uint64(n)).Ones(),
 			"Rank":       bitvector.NewRankBitVector(m.words(), uint64(n)).Ones(),
 			"RankSelect": bitvector.NewRankSelectBitVector(m.words(), uint64(n)).Ones(),
+			"Sparse":     bitvector.NewSparseBitVector(m.words(), uint64(n)).Ones(),
+			"RRR":        bitvector.NewRRRBitVector(m.words(), uint64(n)).Ones(),
 		} {
 			if got != want {
 				t.Errorf("n=%d %s: Ones() = %d, want %d", n, name, got, want)
 			}
+		}
+	}
+}
+
+// The compressed vectors leave their input alone, so it can be reused.
+func TestCompressedConstructorsDoNotModifyWords(t *testing.T) {
+	for name, build := range map[string]func([]uint64, uint64) bitvector.BitVector{
+		"Sparse": func(w []uint64, n uint64) bitvector.BitVector { return bitvector.NewSparseBitVector(w, n) },
+		"RRR":    func(w []uint64, n uint64) bitvector.BitVector { return bitvector.NewRRRBitVector(w, n) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			words := []uint64{0xdeadbeefdeadbeef, math.MaxUint64}
+			want := append([]uint64(nil), words...)
+			build(words, 70)
+			for w := range words {
+				if words[w] != want[w] {
+					t.Fatalf("words[%d] = %#x, want %#x", w, words[w], want[w])
+				}
+			}
+		})
+	}
+}
+
+// Rare or common ones shrink the compressed vectors well below the raw bits;
+// random half-full vectors do not shrink.
+func TestCompressedSizes(t *testing.T) {
+	const n = 1 << 20
+	const raw = n / 8
+	r := rand.New(rand.NewPCG(11, 12))
+	sparse := randomModel(r, n, 0.002)
+	dense := randomModel(r, n, 0.998)
+	half := randomModel(r, n, 0.5)
+
+	ratio := func(bytes int) float64 { return float64(bytes) / raw }
+
+	// Measured: about 0.024, 0.17, 0.17, and 1.12 times the raw size.
+	for _, c := range []struct {
+		name  string
+		got   float64
+		limit float64
+	}{
+		{"Sparse on sparse", ratio(bitvector.NewSparseBitVector(sparse.words(), n).SizeInBytes()), 0.05},
+		{"RRR on sparse", ratio(bitvector.NewRRRBitVector(sparse.words(), n).SizeInBytes()), 0.25},
+		{"RRR on dense", ratio(bitvector.NewRRRBitVector(dense.words(), n).SizeInBytes()), 0.25},
+		{"RRR on half-full", ratio(bitvector.NewRRRBitVector(half.words(), n).SizeInBytes()), 1.25},
+	} {
+		if c.got > c.limit {
+			t.Errorf("%s: %.3f times the raw size, want at most %.2f", c.name, c.got, c.limit)
 		}
 	}
 }

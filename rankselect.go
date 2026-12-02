@@ -60,9 +60,7 @@ func NewRankSelectBitVector(words []uint64, n uint64) *RankSelectBitVector {
 		v.blocks[w] = inSuper
 
 		c := uint64(bits.OnesCount64(word))
-		for uint64(len(v.samples))*selectSampleRate < v.ones+c {
-			v.samples = append(v.samples, uint64(w/superWords))
-		}
+		v.samples = appendSamples(v.samples, v.ones, c, uint64(w/superWords))
 		inSuper += uint16(c)
 		v.ones += c
 	}
@@ -105,20 +103,8 @@ func (v *RankSelectBitVector) Select1(k uint64) (uint64, bool) {
 	}
 
 	// The k-th one is in a superblock between the surrounding samples.
-	j := k / selectSampleRate
-	lo, hi := v.samples[j], uint64(len(v.super)-1)
-	if j+1 < uint64(len(v.samples)) {
-		hi = v.samples[j+1]
-	}
-	// Last superblock with count <= k.
-	for lo < hi {
-		mid := lo + (hi-lo+1)/2
-		if v.super[mid] <= k {
-			lo = mid
-		} else {
-			hi = mid - 1
-		}
-	}
+	lo, hi := sampleRange(v.samples, k, uint64(len(v.super)-1))
+	lo = lastAtMost(v.super, k, lo, hi)
 	rem := k - v.super[lo]
 
 	// Last word in the superblock with count <= rem.

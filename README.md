@@ -6,8 +6,10 @@
 A small, dependency-free Go library of immutable bit vectors with `Rank1`
 (count ones before a position) and `Select1` (find the k-th one), in the spirit
 of [succinct data structures](https://en.wikipedia.org/wiki/Succinct_data_structure).
-The indexes add a constant fraction of the bit array (about 40% to 100%), so
-they are practical rather than succinct in the strict o(n) sense.
+The indexes of the uncompressed types add a constant fraction of the bit array
+(about 40% to 100%), so they are practical rather than succinct in the strict
+o(n) sense. Two compressed types shrink vectors with rare (or, for RRR, common)
+ones.
 
 > Status: an exercise project. The API may change before v1.
 
@@ -53,6 +55,56 @@ All implement `BitVector`, are immutable, and are safe for concurrent use.
 | `PlainBitVector` | none | O(n/64) | O(n/64) |
 | `RankBitVector` | 100%: a 64-bit count per word | O(1) | O(log n) |
 | `RankSelectBitVector` | ~40%: superblocks, block counts, select samples | O(1) | O(log n) worst; near-constant when ones are evenly spread |
+| `SparseBitVector` | Elias–Fano: ≤ m·(2+log₂(n/m)) bits for m ones, e.g. ~2.4% of n at 0.2% ones | O(log n) worst; near-constant when ones are evenly spread | O(log n) worst; near-constant when ones are evenly spread |
+| `RRRBitVector` | entropy-compressed: ~17% of n at 0.2% or 99.8% ones, ~110% at 50% | O(1), scans ≤ 31 blocks | O(log n) worst |
+
+Sizes are measured on random bits relative to the raw n bits.
+
+`SparseBitVector` and `RRRBitVector` compress, so they pay off when the ones
+are rare or, for RRR, also when the zeros are rare; on random bits at 50%
+density they are larger than a plain vector. Their constructors copy what they
+need, leaving `words` with the caller.
+
+### How they work
+
+`SparseBitVector` (Elias–Fano). Each position is split into high and low bits
+at `l = floor(log₂(n/m))`. The low `l` bits go into a packed array. The high
+parts are non-decreasing, so they are written in unary: bucket `h` is a run of
+one bits, one per position, ended by a zero. That bit vector has `m + n/2^l`
+bits, between `2m` and `3m`, and a select index.
+
+```
+ones at 5, 8, 9, 20 in n=24 bits, so l = floor(log2(24/4)) = 2
+
+ position   5 = 1|01    8 = 10|00    9 = 10|01    20 = 101|00   (high|low)
+ low array  01 00 01 00
+ high bits  one i sets bit (high + i): 1+0, 2+1, 2+2, 5+3 = 1, 3, 4, 8
+            bucket:  0   1    2     3  4   5
+            bits:    0   10   110   0  0   10   = 0101100010
+```
+
+`Select1(k)` is the position of the k-th one in the high bits, minus `k` to
+get the bucket, then the k-th low field: `Select1(2)` finds a one at bit 4 of
+the high bits, bucket 4-2 = 2, low field 01, so position 2·4+1 = 9. `Rank1`
+finds a bucket's range with a select over the zeros, then binary-searches its
+low fields. Both selects are hinted binary searches, and the search for the end
+of a bucket scans one word per 64 ones in it.
+
+`RRRBitVector` (Raman, Raman, Rao). Bits are cut into 63-bit blocks. A block
+with `k` ones is stored as its class `k` (6 bits) and its offset, the index of
+the block among all `C(63, k)` blocks of that class, using `ceil(log₂ C(63, k))`
+bits. Skewed blocks need few bits, and all-zero or all-one blocks none, so the
+offsets take at most `n·H₀` bits plus one bit of rounding per block, and fewer
+when the ones are clustered into few blocks. Every 32 blocks the rank and the
+offset position are
+sampled. `Rank1` sums at most 31 classes after a sample and decodes the start
+of one block, one bit per step, using binomial coefficients.
+
+See: P. Elias, "Efficient storage and retrieval by content and address of
+static files" (1974); S. Vigna, "Quasi-succinct indices" (2013); R. Raman,
+V. Raman, S. S. Rao, "Succinct indexable dictionaries with applications to
+encoding k-ary trees, prefix sums and multisets" (2007); D. Okanohara and
+K. Sadakane, "Practical entropy-compressed rank/select dictionary" (2007).
 
 `RankSelectBitVector` keeps, per 512-bit superblock, the absolute count of ones
 (64 bits) and, per word, the count since the superblock start (16 bits). It also
@@ -74,8 +126,10 @@ type BitVector interface {
 ```
 
 Every implementation also has `Ones() uint64` and `SizeInBytes() int`.
-Constructors panic if `len(words)` does not match `nbits`; padding bits in the
-last word are cleared. Zero values are empty vectors.
+Constructors panic if `len(words)` does not match `nbits`. Padding bits in the
+last word are ignored: the uncompressed types clear them in the words they take
+over, and the compressed types leave `words` untouched. Zero values are empty
+vectors.
 
 ## Development
 

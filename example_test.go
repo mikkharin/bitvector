@@ -48,11 +48,15 @@ func ExampleBitVector() {
 		bitvector.NewPlainBitVector(append([]uint64(nil), words...), 16),
 		bitvector.NewRankBitVector(append([]uint64(nil), words...), 16),
 		bitvector.NewRankSelectBitVector(append([]uint64(nil), words...), 16),
+		bitvector.NewSparseBitVector(words, 16),
+		bitvector.NewRRRBitVector(words, 16),
 	} {
 		pos, _ := v.Select1(5)
 		fmt.Println(v.Rank1(12), pos)
 	}
 	// Output:
+	// 4 13
+	// 4 13
 	// 4 13
 	// 4 13
 	// 4 13

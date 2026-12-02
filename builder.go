@@ -36,4 +36,14 @@ func (b *Builder) BuildRankSelect() *RankSelectBitVector {
 	return NewRankSelectBitVector(b.clone(), b.n)
 }
 
+// BuildSparse returns a [SparseBitVector] snapshot of the current bits.
+func (b *Builder) BuildSparse() *SparseBitVector {
+	return NewSparseBitVector(b.words, b.n)
+}
+
+// BuildRRR returns an [RRRBitVector] snapshot of the current bits.
+func (b *Builder) BuildRRR() *RRRBitVector {
+	return NewRRRBitVector(b.words, b.n)
+}
+
 func (b *Builder) clone() []uint64 { return append([]uint64(nil), b.words...) }
