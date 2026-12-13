@@ -46,16 +46,18 @@ func FuzzImplementationsAgree(f *testing.F) {
 		m := modelFromBytes(data, rep, 0)
 		n := uint64(len(m))
 		type answer struct {
-			rank uint64
-			pos  uint64
-			ok   bool
-			bit  bool
+			rank, rank0 uint64
+			pos, pos0   uint64
+			ok, ok0     bool
+			bit         bool
 		}
 		vs := make([]answer, len(impls))
 		for j, i := range impls {
 			v := m.build(i)
 			vs[j].rank = v.Rank1(p % (n + 1))
+			vs[j].rank0 = v.Rank0(p % (n + 1))
 			vs[j].pos, vs[j].ok = v.Select1(k)
+			vs[j].pos0, vs[j].ok0 = v.Select0(k)
 			if n > 0 {
 				vs[j].bit = v.Access(p % n)
 			}

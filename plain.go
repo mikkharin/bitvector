@@ -55,6 +55,21 @@ func (p *PlainBitVector) Select1(k uint64) (uint64, bool) {
 	return 0, false
 }
 
+// Rank0 returns the number of zeros in [0, end). It panics if end > Len().
+func (p *PlainBitVector) Rank0(end uint64) uint64 { return end - p.Rank1(end) }
+
+// Select0 returns the position of the k-th zero (zero-based), or false if none.
+func (p *PlainBitVector) Select0(k uint64) (uint64, bool) {
+	for i, w := range p.words {
+		c := min(wordBits, p.n-uint64(i)*wordBits) - uint64(bits.OnesCount64(w))
+		if k < c {
+			return uint64(i)*wordBits + selectInWord(^w, k), true
+		}
+		k -= c
+	}
+	return 0, false
+}
+
 // Ones returns the total number of ones. It takes O(n/64) time.
 func (p *PlainBitVector) Ones() uint64 { return p.Rank1(p.n) }
 

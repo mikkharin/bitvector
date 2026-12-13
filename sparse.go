@@ -45,9 +45,6 @@ type SparseBitVector struct {
 	// high has ones+buckets bits: each bucket b (positions p with p>>l == b)
 	// is a run of one bits, one per position, ended by a zero.
 	high RankSelectBitVector
-	// zeroSamples[j] is the superblock of high holding its
-	// (j*selectSampleRate)-th zero.
-	zeroSamples []uint64
 }
 
 var _ BitVector = (*SparseBitVector)(nil)
@@ -81,14 +78,6 @@ func NewSparseBitVector(words []uint64, n uint64) *SparseBitVector {
 		}
 	}
 	v.high = *NewRankSelectBitVector(high, v.ones+buckets)
-
-	var zeros uint64
-	for w, word := range v.high.words {
-		valid := min(wordBits, v.high.n-uint64(w)*wordBits)
-		c := valid - uint64(bits.OnesCount64(word))
-		v.zeroSamples = appendSamples(v.zeroSamples, zeros, c, uint64(w/superWords))
-		zeros += c
-	}
 	return v
 }
 
@@ -133,56 +122,73 @@ func (v *SparseBitVector) Select1(k uint64) (uint64, bool) {
 	return (p-k)<<v.l | v.lowAt(k), true
 }
 
+// Rank0 returns the number of zeros in [0, end). It panics if end > Len().
+func (v *SparseBitVector) Rank0(end uint64) uint64 { return end - v.Rank1(end) }
+
+// Select0 returns the position of the k-th zero (zero-based), or false if none.
+//
+// It binary-searches the buckets for the last one that starts after at most k
+// zeros, then binary-searches within it for the gap holding the k-th zero.
+func (v *SparseBitVector) Select0(k uint64) (uint64, bool) {
+	if k >= v.n-v.ones {
+		return 0, false
+	}
+	if v.ones == 0 {
+		return k, true
+	}
+
+	buckets := (v.n-1)>>v.l + 1
+	zerosBefore := func(h uint64) uint64 {
+		first, _ := v.bucketStart(h)
+		return h<<v.l - first
+	}
+	// At most m ones precede the k-th zero, so it is at a position in [k, k+m].
+	hi := min(buckets-1, (k+v.ones)>>v.l)
+	h := lastAtMostFunc(zerosBefore, k, k>>v.l, hi)
+	rem := k - zerosBefore(h)
+
+	// The k-th zero is the rem-th zero of the bucket: in the first gap where
+	// low field - (ones before it in the bucket) exceeds rem.
+	first, last := v.bucket(h)
+	lo, hi := first, last
+	for lo < hi {
+		mid := lo + (hi-lo)/2
+		if v.lowAt(mid)-(mid-first) > rem {
+			hi = mid
+		} else {
+			lo = mid + 1
+		}
+	}
+	return h<<v.l | (rem + lo - first), true
+}
+
 // SizeInBytes returns the approximate memory used.
 func (v *SparseBitVector) SizeInBytes() int {
-	return 8*(len(v.low)+len(v.zeroSamples)) + v.high.SizeInBytes()
+	return 8*len(v.low) + v.high.SizeInBytes()
 }
 
 func (v *SparseBitVector) lowAt(i uint64) uint64 {
 	return readBits(v.low, i*uint64(v.l), v.l)
 }
 
+// bucketStart returns the number of ones before bucket h, which is the index
+// of its first one, and the position in the high bit vector just after the
+// zero ending bucket h-1 (0 for the first bucket).
+func (v *SparseBitVector) bucketStart(h uint64) (first, from uint64) {
+	if h == 0 {
+		return 0, 0
+	}
+	// The zero ending bucket h-1 has h-1 zeros and p-(h-1) ones before it.
+	p, _ := v.high.Select0(h - 1)
+	return p - (h - 1), p + 1
+}
+
 // bucket returns the half-open range of indexes of the ones whose position has
 // high part h, where h is less than the number of buckets.
 func (v *SparseBitVector) bucket(h uint64) (first, last uint64) {
-	var from uint64
-	if h > 0 {
-		// The zero ending bucket h-1 has h-1 zeros and p-(h-1) ones before it.
-		p := select0(&v.high, h-1, v.zeroSamples)
-		first, from = p-(h-1), p+1
-	}
+	first, from := v.bucketStart(h)
 	// The zero ending bucket h has h zeros before it.
 	return first, nextZero(&v.high, from) - h
-}
-
-// select0 returns the position of the k-th (zero-based) zero of v, which must
-// exist. samples holds the superblock of every selectSampleRate-th zero, built
-// like the select samples for ones.
-func select0(v *RankSelectBitVector, k uint64, samples []uint64) uint64 {
-	const superBits = superWords * wordBits
-	zerosBefore := func(s uint64) uint64 { return s*superBits - v.super[s] }
-
-	// Only superblocks that start before n have a valid zero count.
-	lo, hi := sampleRange(samples, k, (v.n-1)/superBits)
-	for lo < hi {
-		mid := lo + (hi-lo+1)/2
-		if zerosBefore(mid) <= k {
-			lo = mid
-		} else {
-			hi = mid - 1
-		}
-	}
-	rem := k - zerosBefore(lo)
-
-	first := int(lo) * superWords
-	zerosAt := func(w int) uint64 { return uint64(w-first)*wordBits - uint64(v.blocks[w]) }
-	w := first
-	last := min(first+superWords-1, len(v.words)-1)
-	for w < last && zerosAt(w+1) <= rem {
-		w++
-	}
-	// Padding bits invert to ones, but they come after every real zero.
-	return uint64(w)*wordBits + selectInWord(^v.words[w], rem-zerosAt(w))
 }
 
 // nextZero returns the position of the first zero of v at or after from, which

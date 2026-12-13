@@ -54,8 +54,8 @@ var rrrWidth = func() (w [rrrBlock + 1]uint) {
 // speed for space.
 //
 // The space is 6 bits per block for classes (9.5%), 128 bits per 32 blocks for
-// samples (6.3%), the offsets, and 64 bits per 2048 ones. Random bits with
-// density 1/2 do not compress: the total is then about 110% of n.
+// samples (6.3%), the offsets, and 64 bits per 2048 ones and zeros. Random bits
+// with density 1/2 do not compress: the total is then about 110% of n.
 //
 // See R. Raman, V. Raman and S. S. Rao, "Succinct indexable dictionaries with
 // applications to encoding k-ary trees, prefix sums and multisets", ACM
@@ -78,6 +78,8 @@ type RRRBitVector struct {
 	offsetSamples []uint64
 	// selectSamples[j] is the superblock holding the (j*selectSampleRate)-th one.
 	selectSamples []uint64
+	// zeroSamples[j] is the superblock holding the (j*selectSampleRate)-th zero.
+	zeroSamples []uint64
 }
 
 var _ BitVector = (*RRRBitVector)(nil)
@@ -107,6 +109,8 @@ func NewRRRBitVector(words []uint64, n uint64) *RRRBitVector {
 		k := uint(bits.OnesCount64(blockAt(words, n, b)))
 		writeBits(v.classes, b*rrrClassBits, rrrClassBits, uint64(k))
 		v.selectSamples = appendSamples(v.selectSamples, v.ones, uint64(k), b/rrrSuper)
+		zeros := min(rrrBlock, n-b*rrrBlock) - uint64(k)
+		v.zeroSamples = appendSamples(v.zeroSamples, b*rrrBlock-v.ones, zeros, b/rrrSuper)
 		v.ones += uint64(k)
 		offsetBits += uint64(rrrWidth[k])
 	}
@@ -177,10 +181,44 @@ func (v *RRRBitVector) Select1(k uint64) (uint64, bool) {
 	return b*rrrBlock + uint64(blockSelect(c, o, rem)), true
 }
 
+// Rank0 returns the number of zeros in [0, end). It panics if end > Len().
+func (v *RRRBitVector) Rank0(end uint64) uint64 { return end - v.Rank1(end) }
+
+// Select0 returns the position of the k-th zero (zero-based), or false if none.
+func (v *RRRBitVector) Select0(k uint64) (uint64, bool) {
+	if k >= v.n-v.ones {
+		return 0, false
+	}
+	const superBits = rrrSuper * rrrBlock
+	zerosBefore := func(s uint64) uint64 { return s*superBits - v.rankSamples[s] }
+
+	// Only superblocks that start before n have a valid zero count.
+	lo, hi := sampleRange(v.zeroSamples, k, (v.n-1)/superBits)
+	s := lastAtMostFunc(zerosBefore, k, lo, hi)
+	rem, pos := k-zerosBefore(s), v.offsetSamples[s]
+
+	// The k-th zero is in the first block with more zeros than the remainder.
+	// The last block is short, so its zeros are counted up to n only.
+	b := s * rrrSuper
+	c := v.class(b)
+	for {
+		z := min(rrrBlock, v.n-b*rrrBlock) - uint64(c)
+		if rem < z {
+			break
+		}
+		rem -= z
+		pos += uint64(rrrWidth[c])
+		b++
+		c = v.class(b)
+	}
+	o := readBits(v.offsets, pos, rrrWidth[c])
+	return b*rrrBlock + uint64(blockSelect0(c, o, rem)), true
+}
+
 // SizeInBytes returns the approximate memory used.
 func (v *RRRBitVector) SizeInBytes() int {
 	return 8 * (len(v.classes) + len(v.offsets) + len(v.rankSamples) +
-		len(v.offsetSamples) + len(v.selectSamples))
+		len(v.offsetSamples) + len(v.selectSamples) + len(v.zeroSamples))
 }
 
 func (v *RRRBitVector) class(b uint64) uint {
@@ -267,6 +305,23 @@ func blockSelect(k uint, o uint64, rem uint64) uint {
 			rem--
 			o -= c
 			k--
+		}
+	}
+}
+
+// blockSelect0 returns the position in the block of its rem-th (zero-based)
+// zero, where rem is less than the number of zeros. Like blockSelect it
+// follows the decoding of encodeBlock, taking a zero wherever no one is placed.
+func blockSelect0(k uint, o uint64, rem uint64) uint {
+	for j := uint(0); ; j++ {
+		if k > 0 && o >= binom[rrrBlock-1-j][k] {
+			o -= binom[rrrBlock-1-j][k]
+			k--
+		} else {
+			if rem == 0 {
+				return j
+			}
+			rem--
 		}
 	}
 }

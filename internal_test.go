@@ -218,7 +218,7 @@ func TestBlockAt(t *testing.T) {
 	}
 }
 
-func TestSelect0AndNextZero(t *testing.T) {
+func TestNextZero(t *testing.T) {
 	r := rand.New(rand.NewPCG(8, 9))
 	for _, n := range []uint64{1, 64, 65, 511, 512, 513, 4096, 50_000} {
 		for _, density := range []float64{0.01, 0.5, 0.99} {
@@ -235,17 +235,9 @@ func TestSelect0AndNextZero(t *testing.T) {
 			if len(zeros) == 0 {
 				continue
 			}
-			var samples []uint64
-			var seen uint64
-			for w, word := range v.words {
-				valid := min(wordBits, n-uint64(w)*wordBits)
-				c := valid - uint64(bits.OnesCount64(word))
-				samples = appendSamples(samples, seen, c, uint64(w/superWords))
-				seen += c
-			}
 			for k, want := range zeros {
-				if got := select0(v, uint64(k), samples); got != want {
-					t.Fatalf("n=%d density=%v: select0(%d) = %d, want %d", n, density, k, got, want)
+				if got, ok := v.Select0(uint64(k)); !ok || got != want {
+					t.Fatalf("n=%d density=%v: Select0(%d) = (%d, %v), want %d", n, density, k, got, ok, want)
 				}
 			}
 			for from := uint64(0); from <= zeros[len(zeros)-1]; from++ {

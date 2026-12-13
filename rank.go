@@ -67,6 +67,29 @@ func (r *RankBitVector) Select1(k uint64) (uint64, bool) {
 	return uint64(lo)*wordBits + selectInWord(r.words[lo], k-r.counts[lo]), true
 }
 
+// Rank0 returns the number of zeros in [0, end). It panics if end > Len().
+func (r *RankBitVector) Rank0(end uint64) uint64 { return end - r.Rank1(end) }
+
+// Select0 returns the position of the k-th zero (zero-based), or false if none.
+func (r *RankBitVector) Select0(k uint64) (uint64, bool) {
+	if k >= r.n-r.Ones() {
+		return 0, false
+	}
+	// First word whose cumulative count of zeros exceeds k. The padding bits
+	// of the last word count as zeros but come after every real zero.
+	lo, hi := 0, len(r.words)-1
+	for lo < hi {
+		mid := int(uint(lo+hi) >> 1)
+		if uint64(mid+1)*wordBits-r.counts[mid+1] > k {
+			hi = mid
+		} else {
+			lo = mid + 1
+		}
+	}
+	rem := k - (uint64(lo)*wordBits - r.counts[lo])
+	return uint64(lo)*wordBits + selectInWord(^r.words[lo], rem), true
+}
+
 // Ones returns the total number of ones.
 func (r *RankBitVector) Ones() uint64 {
 	if len(r.counts) == 0 {

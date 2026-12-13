@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `Rank0` and `Select0` on `BitVector` and all implementations.
+
+### Changed
+
+- `BitVector` gained `Rank0` and `Select0`, so external implementations of the
+  interface must add them.
+- `RankSelectBitVector` and `RRRBitVector` keep samples of every 2048th zero
+  (64 bits per 2048 zeros); `SparseBitVector` now uses those of its high bits.
+
 ## [0.1.0]
 
 ### Added

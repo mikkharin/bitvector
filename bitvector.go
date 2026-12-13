@@ -19,6 +19,12 @@ type BitVector interface {
 
 	// Select1 returns the position of the k-th one (zero-based), or false if none.
 	Select1(k uint64) (pos uint64, ok bool)
+
+	// Rank0 returns the number of zeros in [0, end). It panics if end > Len().
+	Rank0(end uint64) uint64
+
+	// Select0 returns the position of the k-th zero (zero-based), or false if none.
+	Select0(k uint64) (pos uint64, ok bool)
 }
 
 const wordBits = 64

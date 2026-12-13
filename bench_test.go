@@ -94,3 +94,25 @@ func BenchmarkBuildRankSelect(b *testing.B) {
 		bitvector.NewRankSelectBitVector(append([]uint64(nil), words...), benchBits)
 	}
 }
+
+func BenchmarkSelect0(b *testing.B) {
+	for _, density := range []string{"dense", "sparse", "rare"} {
+		words := benchWords(rand.New(rand.NewPCG(1, 2)), density)
+		for _, i := range impls {
+			if i.name == "Plain" {
+				continue // linear scans are not comparable at this size
+			}
+			v := i.new(append([]uint64(nil), words...), benchBits)
+			zeros := benchBits - v.Rank1(benchBits)
+			b.Run(fmt.Sprintf("%s/%s", density, i.name), func(b *testing.B) {
+				r := rand.New(rand.NewPCG(3, 4))
+				var sink uint64
+				for range b.N {
+					pos, _ := v.Select0(r.Uint64N(zeros))
+					sink += pos
+				}
+				_ = sink
+			})
+		}
+	}
+}

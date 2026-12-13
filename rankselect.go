@@ -20,7 +20,11 @@ const (
 // selects within one word. Worst case is O(log(n/512)), reached when two
 // samples are far apart; with evenly spread ones the search range is constant.
 //
-// The index adds about 37.5% on top of the bits, plus 64 bits per 2048 ones.
+// Select0 works the same way on the zeros, with its own samples, using the
+// zero count 512*s - super[s] before superblock s and the same bounds.
+//
+// The index adds about 37.5% on top of the bits, plus 64 bits per 2048 ones and
+// 64 bits per 2048 zeros.
 //
 // The zero value is an empty vector.
 type RankSelectBitVector struct {
@@ -35,6 +39,8 @@ type RankSelectBitVector struct {
 	blocks []uint16
 	// samples[j] is the superblock holding the (j*selectSampleRate)-th one.
 	samples []uint64
+	// zeroSamples[j] is the superblock holding the (j*selectSampleRate)-th zero.
+	zeroSamples []uint64
 }
 
 var _ BitVector = (*RankSelectBitVector)(nil)
@@ -61,6 +67,8 @@ func NewRankSelectBitVector(words []uint64, n uint64) *RankSelectBitVector {
 
 		c := uint64(bits.OnesCount64(word))
 		v.samples = appendSamples(v.samples, v.ones, c, uint64(w/superWords))
+		valid := min(wordBits, n-uint64(w)*wordBits)
+		v.zeroSamples = appendSamples(v.zeroSamples, uint64(w)*wordBits-v.ones, valid-c, uint64(w/superWords))
 		inSuper += uint16(c)
 		v.ones += c
 	}
@@ -117,10 +125,38 @@ func (v *RankSelectBitVector) Select1(k uint64) (uint64, bool) {
 	return uint64(w)*wordBits + selectInWord(v.words[w], rem), true
 }
 
+// Rank0 returns the number of zeros in [0, end). It panics if end > Len().
+func (v *RankSelectBitVector) Rank0(end uint64) uint64 { return end - v.Rank1(end) }
+
+// Select0 returns the position of the k-th zero (zero-based), or false if none.
+func (v *RankSelectBitVector) Select0(k uint64) (uint64, bool) {
+	if k >= v.n-v.ones {
+		return 0, false
+	}
+	const superBits = superWords * wordBits
+	zerosBefore := func(s uint64) uint64 { return s*superBits - v.super[s] }
+
+	// Only superblocks that start before n have a valid zero count.
+	lo, hi := sampleRange(v.zeroSamples, k, (v.n-1)/superBits)
+	lo = lastAtMostFunc(zerosBefore, k, lo, hi)
+	rem := k - zerosBefore(lo)
+
+	// Last word in the superblock with zero count <= rem.
+	first := int(lo) * superWords
+	zerosAt := func(w int) uint64 { return uint64(w-first)*wordBits - uint64(v.blocks[w]) }
+	w := first
+	last := min(first+superWords-1, len(v.words)-1)
+	for w < last && zerosAt(w+1) <= rem {
+		w++
+	}
+	// Padding bits invert to ones, but they come after every real zero.
+	return uint64(w)*wordBits + selectInWord(^v.words[w], rem-zerosAt(w)), true
+}
+
 // Ones returns the total number of ones.
 func (v *RankSelectBitVector) Ones() uint64 { return v.ones }
 
 // SizeInBytes returns the approximate memory used.
 func (v *RankSelectBitVector) SizeInBytes() int {
-	return 8*(len(v.words)+len(v.super)+len(v.samples)) + 2*len(v.blocks)
+	return 8*(len(v.words)+len(v.super)+len(v.samples)+len(v.zeroSamples)) + 2*len(v.blocks)
 }

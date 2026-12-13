@@ -71,3 +71,17 @@ func lastAtMost(counts []uint64, k, lo, hi uint64) uint64 {
 	}
 	return lo
 }
+
+// lastAtMostFunc is like lastAtMost for counts given as a function, such as
+// the number of zeros before a unit, which is not stored.
+func lastAtMostFunc(count func(s uint64) uint64, k, lo, hi uint64) uint64 {
+	for lo < hi {
+		mid := lo + (hi-lo+1)/2
+		if count(mid) <= k {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return lo
+}

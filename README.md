@@ -35,6 +35,8 @@ v.Access(3)     // true
 v.Rank1(4)      // 3: ones in [0, 4)
 v.Select1(3)    // 6, true: position of the fourth one
 v.Select1(5)    // 0, false: there is no sixth one
+v.Rank0(4)      // 1: zeros in [0, 4)
+v.Select0(0)    // 1, true: position of the first zero
 ```
 
 Already have the words? Bit `i` is bit `i%64` of `words[i/64]`:
@@ -50,15 +52,17 @@ vector would no longer be immutable and its indexes would go stale.
 
 All implement `BitVector`, are immutable, and are safe for concurrent use.
 
-| Type | Extra space | `Rank1` | `Select1` |
-| --- | --- | --- | --- |
-| `PlainBitVector` | none | O(n/64) | O(n/64) |
-| `RankBitVector` | 100%: a 64-bit count per word | O(1) | O(log n) |
-| `RankSelectBitVector` | ~40%: superblocks, block counts, select samples | O(1) | O(log n) worst; near-constant when ones are evenly spread |
-| `SparseBitVector` | Elias–Fano: ≤ m·(2+log₂(n/m)) bits for m ones, e.g. ~2.4% of n at 0.2% ones | O(log n) worst; near-constant when ones are evenly spread | O(log n) worst; near-constant when ones are evenly spread |
-| `RRRBitVector` | entropy-compressed: ~17% of n at 0.2% or 99.8% ones, ~110% at 50% | O(1), scans ≤ 31 blocks | O(log n) worst |
+| Type | Extra space | `Rank1` | `Select1` | `Select0` |
+| --- | --- | --- | --- | --- |
+| `PlainBitVector` | none | O(n/64) | O(n/64) | O(n/64) |
+| `RankBitVector` | 100%: a 64-bit count per word | O(1) | O(log n) | O(log n) |
+| `RankSelectBitVector` | ~40%: superblocks, block counts, select samples | O(1) | O(log n) worst; near-constant when ones are evenly spread | same, on the zeros |
+| `SparseBitVector` | Elias–Fano: ≤ m·(2+log₂(n/m)) bits for m ones, e.g. ~2.4% of n at 0.2% ones | O(log n) worst; near-constant when ones are evenly spread | O(log n) worst; near-constant when ones are evenly spread | O(log² n) worst |
+| `RRRBitVector` | entropy-compressed: ~17% of n at 0.2% or 99.8% ones, ~110% at 50% | O(1), scans ≤ 31 blocks | O(log n) worst | O(log n) worst |
 
-Sizes are measured on random bits relative to the raw n bits.
+`Rank0(end)` is `end - Rank1(end)` and costs the same as `Rank1`. Sizes are
+measured on random bits relative to the raw n bits. Select samples for zeros
+add 64 bits per 2048 zeros to `RankSelectBitVector` and `RRRBitVector`.
 
 `SparseBitVector` and `RRRBitVector` compress, so they pay off when the ones
 are rare or, for RRR, also when the zeros are rare; on random bits at 50%
@@ -108,7 +112,8 @@ K. Sadakane, "Practical entropy-compressed rank/select dictionary" (2007).
 
 `RankSelectBitVector` keeps, per 512-bit superblock, the absolute count of ones
 (64 bits) and, per word, the count since the superblock start (16 bits). It also
-samples the superblock holding every 2048th one; `Select1` uses the samples to
+samples the superblock holding every 2048th one (and, separately, every 2048th
+zero, for `Select0`); `Select1` uses the samples to
 narrow a binary search over superblocks, scans at most eight word counters, and
 finishes inside one word with `math/bits`. This is a hinted binary search, not a
 worst-case O(1) structure such as Clark's or Vigna's select9: a long gap between
@@ -122,6 +127,8 @@ type BitVector interface {
 	Access(i uint64) bool                  // panics if i >= Len()
 	Rank1(end uint64) uint64               // ones in [0, end); panics if end > Len()
 	Select1(k uint64) (pos uint64, ok bool) // ok == false if there is no k-th one
+	Rank0(end uint64) uint64               // zeros in [0, end); panics if end > Len()
+	Select0(k uint64) (pos uint64, ok bool) // ok == false if there is no k-th zero
 }
 ```
 

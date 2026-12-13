@@ -21,12 +21,18 @@ func Example() {
 	fmt.Println(pos, ok)
 	_, ok = v.Select1(5)
 	fmt.Println(ok)
+
+	fmt.Println(v.Rank0(4)) // zeros in [0, 4)
+	pos, ok = v.Select0(0)  // the first zero
+	fmt.Println(pos, ok)
 	// Output:
 	// 10
 	// true false
 	// 3
 	// 6 true
 	// false
+	// 1
+	// 1 true
 }
 
 func ExampleNewRankSelectBitVector() {
@@ -52,12 +58,13 @@ func ExampleBitVector() {
 		bitvector.NewRRRBitVector(words, 16),
 	} {
 		pos, _ := v.Select1(5)
-		fmt.Println(v.Rank1(12), pos)
+		zero, _ := v.Select0(5)
+		fmt.Println(v.Rank1(12), pos, v.Rank0(12), zero)
 	}
 	// Output:
-	// 4 13
-	// 4 13
-	// 4 13
-	// 4 13
-	// 4 13
+	// 4 13 8 9
+	// 4 13 8 9
+	// 4 13 8 9
+	// 4 13 8 9
+	// 4 13 8 9
 }

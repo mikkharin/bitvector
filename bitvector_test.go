@@ -53,6 +53,21 @@ func TestSmallKnown(t *testing.T) {
 				t.Errorf("Select1(%d) = (%d, %v), want (%d, true)", k, got, ok, want)
 			}
 		}
+		wantRank0 := []uint64{0, 0, 1, 1, 1, 2, 3, 3, 4, 5, 5}
+		for end, want := range wantRank0 {
+			if got := v.Rank0(uint64(end)); got != want {
+				t.Errorf("Rank0(%d) = %d, want %d", end, got, want)
+			}
+		}
+		wantSelect0 := []uint64{1, 4, 5, 7, 8}
+		for k, want := range wantSelect0 {
+			if got, ok := v.Select0(uint64(k)); !ok || got != want {
+				t.Errorf("Select0(%d) = (%d, %v), want (%d, true)", k, got, ok, want)
+			}
+		}
+		if got, ok := v.Select0(5); ok {
+			t.Errorf("Select0(5) = (%d, true), want ok == false", got)
+		}
 	})
 }
 
@@ -168,6 +183,22 @@ func TestRankSelectAreInverse(t *testing.T) {
 				t.Fatalf("Rank1(Select1(%d)+1) = %d, want %d", k, got, k+1)
 			}
 		}
+
+		for k := uint64(0); k < v.Len()-total; k++ {
+			pos, ok := v.Select0(k)
+			if !ok {
+				t.Fatalf("Select0(%d) not found, but Rank0(Len()) = %d", k, v.Len()-total)
+			}
+			if v.Access(pos) {
+				t.Fatalf("Access(Select0(%d) = %d) = true", k, pos)
+			}
+			if got := v.Rank0(pos); got != k {
+				t.Fatalf("Rank0(Select0(%d) = %d) = %d, want %d", k, pos, got, k)
+			}
+			if got := v.Rank0(pos + 1); got != k+1 {
+				t.Fatalf("Rank0(Select0(%d)+1) = %d, want %d", k, got, k+1)
+			}
+		}
 	})
 }
 
@@ -179,6 +210,8 @@ func TestOutOfRangePanics(t *testing.T) {
 		mustPanic(t, "Access(MaxUint64)", func() { v.Access(math.MaxUint64) })
 		mustPanic(t, "Rank1(Len()+1)", func() { v.Rank1(131) })
 		mustPanic(t, "Rank1(MaxUint64)", func() { v.Rank1(math.MaxUint64) })
+		mustPanic(t, "Rank0(Len()+1)", func() { v.Rank0(131) })
+		mustPanic(t, "Rank0(MaxUint64)", func() { v.Rank0(math.MaxUint64) })
 	})
 }
 

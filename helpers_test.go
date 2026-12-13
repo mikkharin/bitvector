@@ -50,6 +50,16 @@ func (m model) positions() []uint64 {
 	return p
 }
 
+func (m model) zeroPositions() []uint64 {
+	var p []uint64
+	for i, b := range m {
+		if !b {
+			p = append(p, uint64(i))
+		}
+	}
+	return p
+}
+
 func (m model) words() []uint64 {
 	w := make([]uint64, (len(m)+63)/64)
 	for i, b := range m {
@@ -80,12 +90,18 @@ func check(t *testing.T, v bitvector.BitVector, m model) {
 		if got := v.Rank1(i); got != ones {
 			t.Fatalf("Rank1(%d) = %d, want %d", i, got, ones)
 		}
+		if got := v.Rank0(i); got != i-ones {
+			t.Fatalf("Rank0(%d) = %d, want %d", i, got, i-ones)
+		}
 		if m[i] {
 			ones++
 		}
 	}
 	if got := v.Rank1(n); got != ones {
 		t.Fatalf("Rank1(Len()) = %d, want %d", got, ones)
+	}
+	if got := v.Rank0(n); got != n-ones {
+		t.Fatalf("Rank0(Len()) = %d, want %d", got, n-ones)
 	}
 
 	for k, want := range m.positions() {
@@ -97,6 +113,19 @@ func check(t *testing.T, v bitvector.BitVector, m model) {
 	for _, k := range []uint64{ones, ones + 1, ones + 1000, ^uint64(0)} {
 		if got, ok := v.Select1(k); ok {
 			t.Fatalf("Select1(%d) = (%d, true), want ok == false (only %d ones)", k, got, ones)
+		}
+	}
+
+	for k, want := range m.zeroPositions() {
+		got, ok := v.Select0(uint64(k))
+		if !ok || got != want {
+			t.Fatalf("Select0(%d) = (%d, %v), want (%d, true)", k, got, ok, want)
+		}
+	}
+	zeros := n - ones
+	for _, k := range []uint64{zeros, zeros + 1, zeros + 1000, ^uint64(0)} {
+		if got, ok := v.Select0(k); ok {
+			t.Fatalf("Select0(%d) = (%d, true), want ok == false (only %d zeros)", k, got, zeros)
 		}
 	}
 }
