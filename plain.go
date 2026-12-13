@@ -70,6 +70,41 @@ func (p *PlainBitVector) Select0(k uint64) (uint64, bool) {
 	return 0, false
 }
 
+// Next1 returns the position of the first one at or after i, or false if there
+// is none, including when i >= Len(). It scans the words.
+func (p *PlainBitVector) Next1(i uint64) (uint64, bool) {
+	if i >= p.n {
+		return 0, false
+	}
+	if pos, ok := nextInWord(p.words, i); ok {
+		return pos, true
+	}
+	for w := i/wordBits + 1; w < uint64(len(p.words)); w++ {
+		if x := p.words[w]; x != 0 {
+			return w*wordBits + uint64(bits.TrailingZeros64(x)), true
+		}
+	}
+	return 0, false
+}
+
+// Prev1 returns the position of the last one at or before i, or false if there
+// is none. An i >= Len() is treated as Len()-1. It scans the words.
+func (p *PlainBitVector) Prev1(i uint64) (uint64, bool) {
+	if p.n == 0 {
+		return 0, false
+	}
+	i = min(i, p.n-1)
+	if pos, ok := prevInWord(p.words, i); ok {
+		return pos, true
+	}
+	for w := i / wordBits; w > 0; w-- {
+		if x := p.words[w-1]; x != 0 {
+			return (w-1)*wordBits + uint64(bits.Len64(x)-1), true
+		}
+	}
+	return 0, false
+}
+
 // Ones returns the total number of ones. It takes O(n/64) time.
 func (p *PlainBitVector) Ones() uint64 { return p.Rank1(p.n) }
 

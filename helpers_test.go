@@ -74,6 +74,31 @@ func (m model) build(i impl) bitvector.BitVector {
 	return i.new(m.words(), uint64(len(m)))
 }
 
+// next1 returns the first one at or after i; prev1 the last one at or before
+// i, with i clamped to the last bit.
+func (m model) next1(i uint64) (uint64, bool) {
+	for ; i < uint64(len(m)); i++ {
+		if m[i] {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+func (m model) prev1(i uint64) (uint64, bool) {
+	if len(m) == 0 {
+		return 0, false
+	}
+	for i = min(i, uint64(len(m)-1)); ; i-- {
+		if m[i] {
+			return i, true
+		}
+		if i == 0 {
+			return 0, false
+		}
+	}
+}
+
 // check compares every operation of v against m.
 func check(t *testing.T, v bitvector.BitVector, m model) {
 	t.Helper()
@@ -128,6 +153,17 @@ func check(t *testing.T, v bitvector.BitVector, m model) {
 			t.Fatalf("Select0(%d) = (%d, true), want ok == false (only %d zeros)", k, got, zeros)
 		}
 	}
+
+	for _, i := range append(positionsTo(n+1), n+63, n+1000, ^uint64(0)) {
+		wantPos, wantOK := m.next1(i)
+		if got, ok := v.Next1(i); ok != wantOK || got != wantPos {
+			t.Fatalf("Next1(%d) = (%d, %v), want (%d, %v)", i, got, ok, wantPos, wantOK)
+		}
+		wantPos, wantOK = m.prev1(i)
+		if got, ok := v.Prev1(i); ok != wantOK || got != wantPos {
+			t.Fatalf("Prev1(%d) = (%d, %v), want (%d, %v)", i, got, ok, wantPos, wantOK)
+		}
+	}
 }
 
 // sizes straddle word, superblock and select-sample boundaries, and the
@@ -151,4 +187,13 @@ func patternModel(n int, f func(i int) bool) model {
 		m[i] = f(i)
 	}
 	return m
+}
+
+// positionsTo returns 0, 1, ..., n-1.
+func positionsTo(n uint64) []uint64 {
+	p := make([]uint64, n)
+	for i := range p {
+		p[i] = uint64(i)
+	}
+	return p
 }

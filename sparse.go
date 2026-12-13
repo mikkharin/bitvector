@@ -162,6 +162,14 @@ func (v *SparseBitVector) Select0(k uint64) (uint64, bool) {
 	return h<<v.l | (rem + lo - first), true
 }
 
+// Next1 returns the position of the first one at or after i, or false if there
+// is none, including when i >= Len(). It costs a Rank1 and a Select1.
+func (v *SparseBitVector) Next1(i uint64) (uint64, bool) { return next1(v, i) }
+
+// Prev1 returns the position of the last one at or before i, or false if there
+// is none. An i >= Len() is treated as Len()-1. It costs a Rank1 and a Select1.
+func (v *SparseBitVector) Prev1(i uint64) (uint64, bool) { return prev1(v, i) }
+
 // SizeInBytes returns the approximate memory used.
 func (v *SparseBitVector) SizeInBytes() int {
 	return 8*len(v.low) + v.high.SizeInBytes()

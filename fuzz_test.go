@@ -49,6 +49,8 @@ func FuzzImplementationsAgree(f *testing.F) {
 			rank, rank0 uint64
 			pos, pos0   uint64
 			ok, ok0     bool
+			next, prev  uint64
+			okn, okp    bool
 			bit         bool
 		}
 		vs := make([]answer, len(impls))
@@ -58,6 +60,8 @@ func FuzzImplementationsAgree(f *testing.F) {
 			vs[j].rank0 = v.Rank0(p % (n + 1))
 			vs[j].pos, vs[j].ok = v.Select1(k)
 			vs[j].pos0, vs[j].ok0 = v.Select0(k)
+			vs[j].next, vs[j].okn = v.Next1(p % (n + 1))
+			vs[j].prev, vs[j].okp = v.Prev1(p % (n + 1))
 			if n > 0 {
 				vs[j].bit = v.Access(p % n)
 			}

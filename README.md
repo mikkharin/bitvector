@@ -37,6 +37,8 @@ v.Select1(3)    // 6, true: position of the fourth one
 v.Select1(5)    // 0, false: there is no sixth one
 v.Rank0(4)      // 1: zeros in [0, 4)
 v.Select0(0)    // 1, true: position of the first zero
+v.Next1(4)      // 6, true: first one at or after position 4
+v.Prev1(5)      // 3, true: last one at or before position 5
 ```
 
 Already have the words? Bit `i` is bit `i%64` of `words[i/64]`:
@@ -60,7 +62,11 @@ All implement `BitVector`, are immutable, and are safe for concurrent use.
 | `SparseBitVector` | Elias–Fano: ≤ m·(2+log₂(n/m)) bits for m ones, e.g. ~2.4% of n at 0.2% ones | O(log n) worst; near-constant when ones are evenly spread | O(log n) worst; near-constant when ones are evenly spread | O(log² n) worst |
 | `RRRBitVector` | entropy-compressed: ~17% of n at 0.2% or 99.8% ones, ~110% at 50% | O(1), scans ≤ 31 blocks | O(log n) worst | O(log n) worst |
 
-`Rank0(end)` is `end - Rank1(end)` and costs the same as `Rank1`. Sizes are
+`Rank0(end)` is `end - Rank1(end)` and costs the same as `Rank1`.
+`Next1` and `Prev1` scan the words in `PlainBitVector`; `RankBitVector` and
+`RankSelectBitVector` check the word holding `i` first, so they are O(1) when
+the neighbouring one is close, and cost a `Rank1` plus a `Select1` otherwise,
+as do `SparseBitVector` and `RRRBitVector`. Sizes are
 measured on random bits relative to the raw n bits. Select samples for zeros
 add 64 bits per 2048 zeros to `RankSelectBitVector` and `RRRBitVector`.
 
@@ -129,6 +135,8 @@ type BitVector interface {
 	Select1(k uint64) (pos uint64, ok bool) // ok == false if there is no k-th one
 	Rank0(end uint64) uint64               // zeros in [0, end); panics if end > Len()
 	Select0(k uint64) (pos uint64, ok bool) // ok == false if there is no k-th zero
+	Next1(i uint64) (pos uint64, ok bool)   // first one at or after i; ok == false if none or i >= Len()
+	Prev1(i uint64) (pos uint64, ok bool)   // last one at or before i; i >= Len() acts as Len()-1
 }
 ```
 

@@ -9,10 +9,12 @@ follows [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `Rank0` and `Select0` on `BitVector` and all implementations.
+- `Next1` and `Prev1` (successor and predecessor of a one) on `BitVector` and
+  all implementations.
 
 ### Changed
 
-- `BitVector` gained `Rank0` and `Select0`, so external implementations of the
+- `BitVector` gained `Rank0`, `Select0`, `Next1` and `Prev1`, so external implementations of the
   interface must add them.
 - `RankSelectBitVector` and `RRRBitVector` keep samples of every 2048th zero
   (64 bits per 2048 zeros); `SparseBitVector` now uses those of its high bits.

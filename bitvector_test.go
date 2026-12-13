@@ -68,6 +68,22 @@ func TestSmallKnown(t *testing.T) {
 		if got, ok := v.Select0(5); ok {
 			t.Errorf("Select0(5) = (%d, true), want ok == false", got)
 		}
+		wantNext := []uint64{0, 2, 2, 3, 6, 6, 6, 9, 9, 9}
+		wantPrev := []uint64{0, 0, 2, 3, 3, 3, 6, 6, 6, 9}
+		for i := range wantNext {
+			if got, ok := v.Next1(uint64(i)); !ok || got != wantNext[i] {
+				t.Errorf("Next1(%d) = (%d, %v), want (%d, true)", i, got, ok, wantNext[i])
+			}
+			if got, ok := v.Prev1(uint64(i)); !ok || got != wantPrev[i] {
+				t.Errorf("Prev1(%d) = (%d, %v), want (%d, true)", i, got, ok, wantPrev[i])
+			}
+		}
+		if got, ok := v.Next1(10); ok {
+			t.Errorf("Next1(10) = (%d, true), want ok == false", got)
+		}
+		if got, ok := v.Prev1(math.MaxUint64); !ok || got != 9 {
+			t.Errorf("Prev1(MaxUint64) = (%d, %v), want (9, true)", got, ok)
+		}
 	})
 }
 

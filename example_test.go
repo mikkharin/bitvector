@@ -25,6 +25,11 @@ func Example() {
 	fmt.Println(v.Rank0(4)) // zeros in [0, 4)
 	pos, ok = v.Select0(0)  // the first zero
 	fmt.Println(pos, ok)
+
+	pos, ok = v.Next1(4) // the first one at or after 4
+	fmt.Println(pos, ok)
+	pos, ok = v.Prev1(5) // the last one at or before 5
+	fmt.Println(pos, ok)
 	// Output:
 	// 10
 	// true false
@@ -33,6 +38,8 @@ func Example() {
 	// false
 	// 1
 	// 1 true
+	// 6 true
+	// 3 true
 }
 
 func ExampleNewRankSelectBitVector() {

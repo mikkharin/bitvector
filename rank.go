@@ -90,6 +90,37 @@ func (r *RankBitVector) Select0(k uint64) (uint64, bool) {
 	return uint64(lo)*wordBits + selectInWord(^r.words[lo], rem), true
 }
 
+// Next1 returns the position of the first one at or after i, or false if there
+// is none, including when i >= Len(). It checks the word holding i, then
+// selects the next one after it.
+func (r *RankBitVector) Next1(i uint64) (uint64, bool) {
+	if i >= r.n {
+		return 0, false
+	}
+	if pos, ok := nextInWord(r.words, i); ok {
+		return pos, true
+	}
+	return r.Select1(r.Rank1(min((i/wordBits+1)*wordBits, r.n)))
+}
+
+// Prev1 returns the position of the last one at or before i, or false if there
+// is none. An i >= Len() is treated as Len()-1. It checks the word holding i,
+// then selects the last one before it.
+func (r *RankBitVector) Prev1(i uint64) (uint64, bool) {
+	if r.n == 0 {
+		return 0, false
+	}
+	i = min(i, r.n-1)
+	if pos, ok := prevInWord(r.words, i); ok {
+		return pos, true
+	}
+	k := r.Rank1(i / wordBits * wordBits)
+	if k == 0 {
+		return 0, false
+	}
+	return r.Select1(k - 1)
+}
+
 // Ones returns the total number of ones.
 func (r *RankBitVector) Ones() uint64 {
 	if len(r.counts) == 0 {

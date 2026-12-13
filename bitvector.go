@@ -25,6 +25,14 @@ type BitVector interface {
 
 	// Select0 returns the position of the k-th zero (zero-based), or false if none.
 	Select0(k uint64) (pos uint64, ok bool)
+
+	// Next1 returns the position of the first one at or after i, or false if
+	// there is none, including when i >= Len().
+	Next1(i uint64) (pos uint64, ok bool)
+
+	// Prev1 returns the position of the last one at or before i, or false if
+	// there is none. An i >= Len() is treated as Len()-1.
+	Prev1(i uint64) (pos uint64, ok bool)
 }
 
 const wordBits = 64
@@ -72,6 +80,46 @@ func checkEnd(end, n uint64) {
 
 func access(words []uint64, i uint64) bool {
 	return words[i/wordBits]>>(i%wordBits)&1 == 1
+}
+
+// nextInWord returns the first set bit at or after i within the word holding
+// bit i; i must be in range.
+func nextInWord(words []uint64, i uint64) (uint64, bool) {
+	x := words[i/wordBits] & (math.MaxUint64 << (i % wordBits))
+	if x == 0 {
+		return 0, false
+	}
+	return i/wordBits*wordBits + uint64(bits.TrailingZeros64(x)), true
+}
+
+// prevInWord returns the last set bit at or before i within the word holding
+// bit i; i must be in range.
+func prevInWord(words []uint64, i uint64) (uint64, bool) {
+	x := words[i/wordBits] & (math.MaxUint64 >> (wordBits - 1 - i%wordBits))
+	if x == 0 {
+		return 0, false
+	}
+	return i/wordBits*wordBits + uint64(bits.Len64(x)-1), true
+}
+
+// next1 and prev1 implement Next1 and Prev1 with one rank and one select.
+func next1(v BitVector, i uint64) (uint64, bool) {
+	if i >= v.Len() {
+		return 0, false
+	}
+	return v.Select1(v.Rank1(i))
+}
+
+func prev1(v BitVector, i uint64) (uint64, bool) {
+	n := v.Len()
+	if n == 0 {
+		return 0, false
+	}
+	r := v.Rank1(min(i, n-1) + 1)
+	if r == 0 {
+		return 0, false
+	}
+	return v.Select1(r - 1)
 }
 
 // selectInWord returns the position of the k-th (zero-based) set bit of w.
