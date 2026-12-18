@@ -32,4 +32,7 @@
 //
 // Vectors are immutable and safe for concurrent use. Bit i lives in word i/64
 // at bit i%64 (least significant bit first).
+//
+// [All1] and [All0] iterate positions of ones and zeros in increasing order;
+// both stop early if the range loop breaks.
 package bitvector

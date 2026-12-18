@@ -19,7 +19,7 @@ ones.
 go get github.com/mikkharin/bitvector
 ```
 
-Requires Go 1.22+. Standard library only.
+Requires Go 1.23+. Standard library only.
 
 ## Usage
 
@@ -39,6 +39,10 @@ v.Rank0(4)      // 1: zeros in [0, 4)
 v.Select0(0)    // 1, true: position of the first zero
 v.Next1(4)      // 6, true: first one at or after position 4
 v.Prev1(5)      // 3, true: last one at or before position 5
+
+for i := range bitvector.All1(v) {
+	fmt.Println(i) // 0, 2, 3, 6, 9
+}
 ```
 
 Already have the words? Bit `i` is bit `i%64` of `words[i/64]`:
@@ -139,6 +143,12 @@ type BitVector interface {
 	Prev1(i uint64) (pos uint64, ok bool)   // last one at or before i; i >= Len() acts as Len()-1
 }
 ```
+
+`All1(v)` and `All0(v)` are package-level functions returning `iter.Seq[uint64]`,
+iterating the positions of ones and zeros in increasing order; break out of the
+`for range` loop to stop early. `All0` has no `Next0` to build on, so it walks
+the gaps between ones with `Next1` and costs about the same as `All1`, plus one
+step per zero.
 
 Every implementation also has `Ones() uint64` and `SizeInBytes() int`.
 Constructors panic if `len(words)` does not match `nbits`. Padding bits in the

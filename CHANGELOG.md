@@ -11,6 +11,9 @@ follows [Semantic Versioning](https://semver.org/).
 - `Rank0` and `Select0` on `BitVector` and all implementations.
 - `Next1` and `Prev1` (successor and predecessor of a one) on `BitVector` and
   all implementations.
+- `All1` and `All0`, package-level `iter.Seq[uint64]` iterators over the
+  positions of ones and zeros, usable with `for range` and stoppable with
+  `break`.
 
 ### Changed
 
@@ -18,6 +21,7 @@ follows [Semantic Versioning](https://semver.org/).
   interface must add them.
 - `RankSelectBitVector` and `RRRBitVector` keep samples of every 2048th zero
   (64 bits per 2048 zeros); `SparseBitVector` now uses those of its high bits.
+- Raised the minimum Go version to 1.23, for `for range` over `iter.Seq`.
 
 ## [0.1.0]
 

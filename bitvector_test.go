@@ -3,6 +3,7 @@ package bitvector_test
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 	"sync"
 	"testing"
 
@@ -137,6 +138,36 @@ func TestLargeRandom(t *testing.T) {
 		m := randomModel(r, 40_000, density)
 		forEachImpl(t, func(t *testing.T, i impl) { check(t, m.build(i), m) })
 	}
+}
+
+func TestAllBreak(t *testing.T) {
+	// 1 0 1 1 0 0 1 0 0 1
+	m := model{true, false, true, true, false, false, true, false, false, true}
+	forEachImpl(t, func(t *testing.T, i impl) {
+		v := m.build(i)
+
+		var got []uint64
+		for pos := range bitvector.All1(v) {
+			got = append(got, pos)
+			if pos >= 3 {
+				break
+			}
+		}
+		if want := []uint64{0, 2, 3}; !slices.Equal(got, want) {
+			t.Errorf("All1 broken at 3 = %v, want %v", got, want)
+		}
+
+		got = nil
+		for pos := range bitvector.All0(v) {
+			got = append(got, pos)
+			if pos >= 4 {
+				break
+			}
+		}
+		if want := []uint64{1, 4}; !slices.Equal(got, want) {
+			t.Errorf("All0 broken at 4 = %v, want %v", got, want)
+		}
+	})
 }
 
 // Many select samples for ones and, in SparseBitVector, for the zeros of its

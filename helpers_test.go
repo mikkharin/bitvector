@@ -2,6 +2,7 @@ package bitvector_test
 
 import (
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/mikkharin/bitvector"
@@ -163,6 +164,13 @@ func check(t *testing.T, v bitvector.BitVector, m model) {
 		if got, ok := v.Prev1(i); ok != wantOK || got != wantPos {
 			t.Fatalf("Prev1(%d) = (%d, %v), want (%d, %v)", i, got, ok, wantPos, wantOK)
 		}
+	}
+
+	if got, want := slices.Collect(bitvector.All1(v)), m.positions(); !slices.Equal(got, want) {
+		t.Fatalf("All1 = %v, want %v", got, want)
+	}
+	if got, want := slices.Collect(bitvector.All0(v)), m.zeroPositions(); !slices.Equal(got, want) {
+		t.Fatalf("All0 = %v, want %v", got, want)
 	}
 }
 

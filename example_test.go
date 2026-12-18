@@ -42,6 +42,32 @@ func Example() {
 	// 3 true
 }
 
+func ExampleAll1() {
+	b := bitvector.NewBuilder(10)
+	for _, i := range []uint64{0, 2, 3, 6, 9} {
+		b.Set(i)
+	}
+	v := b.BuildRankSelect() // bits: 1011001001
+
+	for pos := range bitvector.All1(v) {
+		fmt.Println(pos)
+	}
+	for pos := range bitvector.All0(v) {
+		if pos > 4 {
+			break
+		}
+		fmt.Println(pos)
+	}
+	// Output:
+	// 0
+	// 2
+	// 3
+	// 6
+	// 9
+	// 1
+	// 4
+}
+
 func ExampleNewRankSelectBitVector() {
 	// Bit i is bit i%64 of words[i/64].
 	words := []uint64{0b1011, 1 << 5} // ones at 0, 1, 3 and 64+5
