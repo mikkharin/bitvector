@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0]
+
 ### Added
 
 - `Rank0` and `Select0` on `BitVector` and all implementations.
@@ -17,11 +19,19 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- `BitVector` gained `Rank0`, `Select0`, `Next1` and `Prev1`, so external implementations of the
-  interface must add them.
+- `BitVector` gained `Rank0`, `Select0`, `Next1` and `Prev1`, so external
+  implementations of the interface must add them.
 - `RankSelectBitVector` and `RRRBitVector` keep samples of every 2048th zero
   (64 bits per 2048 zeros); `SparseBitVector` now uses those of its high bits.
 - Raised the minimum Go version to 1.23, for `for range` over `iter.Seq`.
+
+## [0.2.0]
+
+### Added
+
+- `SparseBitVector`: Elias–Fano compressed vector for few ones.
+- `RRRBitVector`: entropy-compressed vector (Raman, Raman, Rao).
+- `Builder.BuildSparse` and `Builder.BuildRRR`.
 
 ## [0.1.0]
 
@@ -33,11 +43,3 @@ follows [Semantic Versioning](https://semver.org/).
 - `RankSelectBitVector`: two-level rank index plus select samples.
 - `Builder` and `New*BitVector(words, n)` constructors.
 - `Ones` and `SizeInBytes` on all implementations.
-
-## [0.2.0]
-
-### Added
-
-- `SparseBitVector`: Elias–Fano compressed vector for few ones.
-- `RRRBitVector`: entropy-compressed vector (Raman, Raman, Rao).
-- `Builder.BuildSparse` and `Builder.BuildRRR`.
